@@ -12,14 +12,12 @@ except ImportError:
     boto3 = None
 
 # --------------------------------------------------------------------------- #
-# Configuration
+# Configuration (each value can also be passed as a command-line argument)
 # --------------------------------------------------------------------------- #
-WORKGROUP = os.getenv("REDSHIFT_WORKGROUP")
-DATABASE = os.getenv("REDSHIFT_DATABASE", "dev")
-PARAMS = {
-    "CURATED_PATH": os.getenv("CURATED_PATH", ""),
-    "IAM_ROLE_ARN": os.getenv("IAM_ROLE_ARN", ""),
-}
+DEFAULT_WORKGROUP = os.getenv("REDSHIFT_WORKGROUP")
+DEFAULT_DATABASE = os.getenv("REDSHIFT_DATABASE", "earthquakes")
+DEFAULT_CURATED_PATH = os.getenv("CURATED_PATH", "")
+DEFAULT_IAM_ROLE_ARN = os.getenv("IAM_ROLE_ARN", "")
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 SCHEMA_FILE, LOAD_FILE, CHECKS_FILE = "01_schema.sql", "02_load.sql", "03_dq_checks.sql"
 POLL_SECONDS = 2
@@ -50,23 +48,19 @@ def wait_for(client, statement_id: str) -> dict:
         time.sleep(POLL_SECONDS)
 
 
-def run_script(client, filename: str) -> None:
+def run_script(client, target: dict, sql_file: Path, params: dict) -> None:
     """Run a script as one transaction."""
-    sql = render((SQL_DIR / filename).read_text(), PARAMS)
-    response = client.batch_execute_statement(
-        WorkgroupName=WORKGROUP, Database=DATABASE, Sqls=split_statements(sql)
-    )
+    statements = split_statements(render(sql_file.read_text(), params))
+    response = client.batch_execute_statement(**target, Sqls=statements)
     wait_for(client, response["Id"])
-    logger.info("Ran %s", filename)
+    logger.info("Ran %s", sql_file.name)
 
 
-def run_checks(client) -> None:
+def run_checks(client, target: dict, sql_file: Path) -> None:
     """Run each check query and fail if any reports bad rows."""
     failed = []
-    for statement in split_statements((SQL_DIR / CHECKS_FILE).read_text()):
-        response = client.execute_statement(
-            WorkgroupName=WORKGROUP, Database=DATABASE, Sql=statement
-        )
+    for statement in split_statements(sql_file.read_text()):
+        response = client.execute_statement(**target, Sql=statement)
         wait_for(client, response["Id"])
         record = client.get_statement_result(Id=response["Id"])["Records"][0]
         name, failures = record[0]["stringValue"], record[1]["longValue"]
@@ -77,22 +71,35 @@ def run_checks(client) -> None:
         raise RuntimeError(f"Data quality checks failed: {', '.join(failed)}")
 
 
+def parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--step", choices=["schema", "load", "checks", "all"], default="all")
+    parser.add_argument("--workgroup", default=DEFAULT_WORKGROUP)
+    parser.add_argument("--database", default=DEFAULT_DATABASE)
+    parser.add_argument("--curated-path", default=DEFAULT_CURATED_PATH)
+    parser.add_argument("--iam-role-arn", default=DEFAULT_IAM_ROLE_ARN)
+    parser.add_argument("--sql-dir", type=Path, default=SQL_DIR)
+    # Glue adds its own arguments, so ignore unknown ones.
+    args, _ = parser.parse_known_args(argv)
+    return args
+
+
 def main(argv=None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("step", choices=["schema", "load", "checks", "all"])
-    step = parser.parse_args(argv).step
+    args = parse_args(argv)
 
-    if boto3 is None or not WORKGROUP:
-        raise SystemExit("Install boto3 and set REDSHIFT_WORKGROUP to run against Redshift.")
+    if boto3 is None or not args.workgroup:
+        raise SystemExit("Install boto3 and set --workgroup to run against Redshift.")
     client = boto3.client("redshift-data")
+    target = {"WorkgroupName": args.workgroup, "Database": args.database}
+    params = {"CURATED_PATH": args.curated_path, "IAM_ROLE_ARN": args.iam_role_arn}
 
-    if step in ("schema", "all"):
-        run_script(client, SCHEMA_FILE)
-    if step in ("load", "all"):
-        run_script(client, LOAD_FILE)
-    if step in ("checks", "all"):
-        run_checks(client)
+    if args.step in ("schema", "all"):
+        run_script(client, target, args.sql_dir / SCHEMA_FILE, params)
+    if args.step in ("load", "all"):
+        run_script(client, target, args.sql_dir / LOAD_FILE, params)
+    if args.step in ("checks", "all"):
+        run_checks(client, target, args.sql_dir / CHECKS_FILE)
 
 
 if __name__ == "__main__":

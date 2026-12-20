@@ -15,3 +15,7 @@ def test_split_statements_ignores_comments_and_blanks():
 def test_every_sql_file_splits_into_statements():
     for path in run_sql.SQL_DIR.glob("*.sql"):
         assert run_sql.split_statements(path.read_text())
+
+def test_parse_args_accepts_glue_style_arguments():
+    args = run_sql.parse_args(["--step", "load", "--sql-dir", ".", "--JOB_NAME", "x"])
+    assert args.step == "load"

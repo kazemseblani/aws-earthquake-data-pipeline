@@ -69,29 +69,30 @@ def fetch_events(start: date, end: date, session=None) -> dict:
     raise RuntimeError(f"USGS API unavailable after {MAX_RETRIES} attempts")
 
 
-def save_raw(payload: dict, day: date) -> str:
+def save_raw(payload: dict, day: date, bucket: str = None) -> str:
     """Write the raw payload to S3 when configured, otherwise to a local folder."""
+    bucket = bucket or S3_BUCKET
     partition = f"dt={day.isoformat()}/events.json"
     body = json.dumps(payload).encode("utf-8")
 
-    if S3_BUCKET and boto3 is not None:
+    if bucket and boto3 is not None:
         key = f"{S3_PREFIX}/{partition}"
         boto3.client("s3").put_object(
-            Bucket=S3_BUCKET, Key=key, Body=body, ContentType="application/json"
+            Bucket=bucket, Key=key, Body=body, ContentType="application/json"
         )
-        return f"s3://{S3_BUCKET}/{key}"
+        return f"s3://{bucket}/{key}"
 
-    if S3_BUCKET:
-        logger.warning("RAW_BUCKET is set but boto3 is not installed; writing locally.")
+    if bucket:
+        logger.warning("A bucket is set but boto3 is not installed; writing locally.")
     path = LOCAL_RAW_DIR / partition
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(body)
     return str(path)
 
 
-def ingest_day(day: date) -> str:
+def ingest_day(day: date, bucket: str = None) -> str:
     payload = fetch_events(day, day + timedelta(days=1))
-    location = save_raw(payload, day)
+    location = save_raw(payload, day, bucket)
     logger.info("Saved %d events for %s to %s", len(payload["features"]), day, location)
     return location
 
@@ -103,14 +104,17 @@ def parse_args(argv=None) -> argparse.Namespace:
         type=date.fromisoformat,
         help="UTC day to ingest (YYYY-MM-DD). Defaults to yesterday.",
     )
-    return parser.parse_args(argv)
+    parser.add_argument("--bucket", help="S3 bucket for raw files (default: RAW_BUCKET).")
+    # Glue adds its own arguments, so ignore unknown ones.
+    args, _ = parser.parse_known_args(argv)
+    return args
 
 
 def main(argv=None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = parse_args(argv)
     day = args.date or datetime.now(timezone.utc).date() - timedelta(days=1)
-    ingest_day(day)
+    ingest_day(day, args.bucket)
 
 
 if __name__ == "__main__":

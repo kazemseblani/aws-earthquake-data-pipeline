@@ -17,3 +17,9 @@ variable "monthly_budget_usd" {
   type    = string
   default = "10"
 }
+
+variable "schedule_enabled" {
+  type        = bool
+  default     = false
+  description = "Run the workflow daily at 06:00 UTC. Leave false to run it manually."
+}

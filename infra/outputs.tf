@@ -13,3 +13,7 @@ output "redshift_role_arn" {
 output "redshift_workgroup" {
   value = aws_redshiftserverless_workgroup.this.workgroup_name
 }
+
+output "glue_workflow" {
+  value = aws_glue_workflow.this.name
+}
