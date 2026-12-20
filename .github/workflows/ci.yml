@@ -27,3 +27,20 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+        working-directory: infra
+
+      - name: Validate
+        run: |
+          terraform init -backend=false
+          terraform validate
+        working-directory: infra
