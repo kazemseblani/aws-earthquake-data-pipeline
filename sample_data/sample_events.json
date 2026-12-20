@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"id":"ev1","properties":{"mag":4.5,"magType":"mb","place":"10 km NE of Sampletown, CA","time":1766016000000,"updated":1766019600000,"sig":312,"tsunami":0,"status":"automatic","type":"earthquake"},"geometry":{"type":"Point","coordinates":[-117.5,35.7,8.2]}},
+{"id":"ev1","properties":{"mag":4.6,"magType":"mw","place":"10 km NE of Sampletown, CA","time":1766016000000,"updated":1766023200000,"sig":326,"tsunami":0,"status":"reviewed","type":"earthquake"},"geometry":{"type":"Point","coordinates":[-117.5,35.7,8.2]}},
+{"id":"ev2","properties":{"mag":null,"magType":null,"place":"Somewhere offshore","time":1766019600000,"updated":1766019600000,"sig":0,"tsunami":0,"status":"automatic","type":"earthquake"},"geometry":{"type":"Point","coordinates":[150.1,-20.3,35.0]}},
+{"id":"ev3","properties":{"mag":2.1,"magType":"ml","place":"3 km S of Quarryville, TX","time":1766023200000,"updated":1766023200000,"sig":68,"tsunami":0,"status":"reviewed","type":"quarry blast"},"geometry":{"type":"Point","coordinates":[-98.2,29.4,0.0]}},
+{"id":"ev4","properties":{"mag":5.8,"magType":"mww","place":"120 km W of Exampleville, Chile","time":1766030400000,"updated":1766034000000,"sig":518,"tsunami":1,"status":"reviewed","type":"earthquake"},"geometry":{"type":"Point","coordinates":[-72.9,-33.1,25.4]}}
+]}
