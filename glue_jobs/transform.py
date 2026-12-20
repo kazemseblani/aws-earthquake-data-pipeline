@@ -85,6 +85,8 @@ def main(argv=None) -> None:
         SparkSession.builder.appName("usgs-earthquakes-transform")
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
+        .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
+        .config("spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs", "false")
         .getOrCreate()
     )
     curated = transform(read_raw(spark, args.input))
